@@ -1,0 +1,545 @@
+
+import streamlit as st
+import requests
+import os
+from datetime import datetime
+
+# ---------------- CONFIGURATION ----------------
+
+st.set_page_config(
+    page_title="PROJECT TRAP",
+    page_icon="🛡️",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
+
+# ---------------- CUSTOM CSS ----------------
+
+st.markdown("""
+<style>
+.stApp {
+    background-color: #0b1220;
+    color: white;
+}
+
+[data-testid="stSidebar"] {
+    background-color: #111c30;
+}
+
+.main-title {
+    font-size: 42px;
+    font-weight: bold;
+    color: #38bdf8;
+    text-align: center;
+}
+
+.subtitle {
+    text-align: center;
+    color: #cbd5e1;
+    font-size: 17px;
+}
+
+.card {
+    background-color: #17243a;
+    padding: 22px;
+    border-radius: 12px;
+    border: 1px solid #263b58;
+    margin-bottom: 15px;
+}
+
+.metric-title {
+    color: #94a3b8;
+    font-size: 15px;
+}
+
+.metric-value {
+    font-size: 30px;
+    font-weight: bold;
+    color: #38bdf8;
+}
+
+.stButton>button {
+    background-color: #0284c7;
+    color: white;
+    border-radius: 8px;
+    border: none;
+    width: 100%;
+    font-weight: bold;
+    padding: 10px;
+}
+
+.stButton>button:hover {
+    background-color: #0369a1;
+    color: white;
+}
+
+h1, h2, h3 {
+    color: #38bdf8;
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# ---------------- SESSION STATE ----------------
+
+if "results" not in st.session_state:
+    st.session_state.results = []
+
+if "last_result" not in st.session_state:
+    st.session_state.last_result = None
+
+
+# ---------------- API FUNCTION ----------------
+
+def analyze_api(endpoint, payload):
+    try:
+        response = requests.post(
+            f"{API_URL}{endpoint}",
+            json=payload,
+            timeout=30
+        )
+
+        response.raise_for_status()
+        result = response.json()
+
+        st.session_state.last_result = result
+        st.session_state.results.append({
+            "time": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
+            "type": endpoint.split("/")[-1],
+            "result": result
+        })
+
+        return result
+
+    except requests.exceptions.ConnectionError:
+        st.error("Backend connection failed. Start the FastAPI server first.")
+    except requests.exceptions.Timeout:
+        st.error("The backend took too long to respond.")
+    except requests.exceptions.HTTPError as e:
+        st.error(f"API error: {e}")
+    except requests.exceptions.RequestException as e:
+        st.error(f"Request failed: {e}")
+    except ValueError:
+        st.error("The backend returned an invalid response.")
+
+    return None
+
+
+# ---------------- DISPLAY RESULTS ----------------
+
+def display_result(data):
+
+    if not data:
+        return
+
+    score = data.get("risk_score", 0)
+    level = data.get("risk_level", "Unknown")
+
+    st.markdown("---")
+    st.subheader("🔍 Scam Detection Results")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.metric("Risk Score", f"{score}/100")
+
+    with col2:
+        if level.lower() == "high":
+            st.error(f"🚨 {level} Risk")
+        elif level.lower() == "medium":
+            st.warning(f"⚠️ {level} Risk")
+        elif level.lower() == "low":
+            st.success(f"✅ {level} Risk")
+        else:
+            st.info(level)
+
+    st.progress(max(0, min(100, int(score))) / 100)
+
+    st.subheader("⚠️ Detected Warning Signs")
+
+    indicators = data.get("detected_indicators", [])
+
+    if indicators:
+        for item in indicators:
+            if isinstance(item, dict):
+                st.warning(
+                    f"**{item.get('indicator', 'Warning')}**\n\n"
+                    f"{item.get('explanation', 'No explanation provided.')}"
+                )
+            else:
+                st.warning(str(item))
+    else:
+        st.info("No warning indicators were returned.")
+
+    st.subheader("🛡️ Safety Recommendations")
+
+    recommendations = data.get("recommendations", [])
+
+    if recommendations:
+        for recommendation in recommendations:
+            st.markdown(f"- {recommendation}")
+    else:
+        st.info("No recommendations were returned.")
+
+    st.caption(
+        "Automated results are only an initial assessment. "
+        "Always verify important information independently."
+    )
+
+
+# ---------------- SIDEBAR ----------------
+
+st.sidebar.title("🛡️ PROJECT TRAP")
+
+st.sidebar.write("Detect the Scam Before It Traps You")
+
+page = st.sidebar.radio(
+    "Navigation",
+    [
+        "🏠 Dashboard",
+        "📩 Message Scanner",
+        "📧 Email Scanner",
+        "💼 Job Offer Checker",
+        "🔗 URL Scanner",
+        "📊 Analysis History",
+        "ℹ️ About Project"
+    ]
+)
+
+st.sidebar.markdown("---")
+st.sidebar.caption("AI-Powered Scam Awareness Assistant")
+
+
+# ---------------- DASHBOARD ----------------
+
+if page == "🏠 Dashboard":
+
+    st.markdown(
+        '<div class="main-title">🛡️ PROJECT TRAP</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="subtitle">Detect the Scam Before It Traps You</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown("---")
+
+    st.subheader("Welcome to PROJECT TRAP")
+
+    st.write("""
+    PROJECT TRAP is an AI-powered scam-awareness assistant.
+
+    It examines suspicious messages, emails, job offers and URLs
+    to identify possible online scams and phishing attempts.
+    """)
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.markdown("""
+        <div class="card">
+            <div class="metric-title">Message Protection</div>
+            <div class="metric-value">📩 Scan</div>
+            <p>Identify suspicious messages.</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col2:
+        st.markdown("""
+        <div class="card">
+            <div class="metric-title">Email Protection</div>
+            <div class="metric-value">📧 Check</div>
+            <p>Analyze suspicious emails.</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col3:
+        st.markdown("""
+        <div class="card">
+            <div class="metric-title">URL Protection</div>
+            <div class="metric-value">🔗 Verify</div>
+            <p>Check suspicious website links.</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    st.subheader("🚨 Common Scam Warning Signs")
+
+    st.markdown("""
+    - Requests for OTPs and passwords.
+    - Urgent payment requests.
+    - Guaranteed job selection.
+    - Suspicious website links.
+    - Unrealistic prize and reward claims.
+    - Requests for confidential bank details.
+    """)
+
+    st.info("Choose a scanner from the left navigation menu to begin.")
+
+
+# ---------------- MESSAGE SCANNER ----------------
+
+elif page == "📩 Message Scanner":
+
+    st.title("📩 Message Scam Scanner")
+
+    st.write("Paste a suspicious SMS, WhatsApp message or text below.")
+
+    with st.form("message_form"):
+
+        message = st.text_area(
+            "Enter your message",
+            height=180,
+            placeholder="Paste your suspicious message here..."
+        )
+
+        submitted = st.form_submit_button("🔍 Analyze Message")
+
+    if submitted:
+
+        if not message.strip():
+            st.warning("Please enter a message.")
+        else:
+            with st.spinner("Analyzing message..."):
+
+                result = analyze_api(
+                    "/analyze/message",
+                    {"content": message}
+                )
+
+            if result:
+                display_result(result)
+
+
+# ---------------- EMAIL SCANNER ----------------
+
+elif page == "📧 Email Scanner":
+
+    st.title("📧 Email Scam Scanner")
+
+    st.write("Analyze an email to identify possible phishing indicators.")
+
+    with st.form("email_form"):
+
+        sender = st.text_input(
+            "Sender Email",
+            placeholder="example@company.com"
+        )
+
+        subject = st.text_input(
+            "Email Subject",
+            placeholder="Enter email subject"
+        )
+
+        body = st.text_area(
+            "Email Content",
+            height=180,
+            placeholder="Paste the email content here..."
+        )
+
+        submitted = st.form_submit_button("🔍 Analyze Email")
+
+    if submitted:
+
+        if not sender.strip() or not body.strip():
+            st.warning("Please enter the sender email and email content.")
+        else:
+            with st.spinner("Checking email..."):
+
+                result = analyze_api(
+                    "/analyze/email",
+                    {
+                        "sender": sender,
+                        "subject": subject,
+                        "body": body
+                    }
+                )
+
+            if result:
+                display_result(result)
+
+
+# ---------------- JOB OFFER CHECKER ----------------
+
+elif page == "💼 Job Offer Checker":
+
+    st.title("💼 Job & Internship Offer Checker")
+
+    st.write("Check whether a job or internship offer contains suspicious signs.")
+
+    with st.form("job_form"):
+
+        company = st.text_input(
+            "Company Name",
+            placeholder="Enter company name"
+        )
+
+        website = st.text_input(
+            "Company Website",
+            placeholder="https://example.com"
+        )
+
+        description = st.text_area(
+            "Job / Internship Description",
+            height=180,
+            placeholder="Paste the job offer details here..."
+        )
+
+        submitted = st.form_submit_button("🔍 Check Job Offer")
+
+    if submitted:
+
+        if not company.strip() or not description.strip():
+            st.warning("Please enter the company name and offer details.")
+        else:
+            with st.spinner("Checking job offer..."):
+
+                result = analyze_api(
+                    "/analyze/job",
+                    {
+                        "company": company,
+                        "website": website,
+                        "description": description
+                    }
+                )
+
+            if result:
+                display_result(result)
+
+
+# ---------------- URL SCANNER ----------------
+
+elif page == "🔗 URL Scanner":
+
+    st.title("🔗 Suspicious URL Scanner")
+
+    st.write("Enter a website address to examine its URL structure.")
+
+    with st.form("url_form"):
+
+        url = st.text_input(
+            "Website URL",
+            placeholder="https://example.com"
+        )
+
+        submitted = st.form_submit_button("🔍 Scan URL")
+
+    if submitted:
+
+        if not url.strip():
+            st.warning("Please enter a URL.")
+        else:
+            with st.spinner("Analyzing URL..."):
+
+                result = analyze_api(
+                    "/analyze/url",
+                    {"url": url}
+                )
+
+            if result:
+                display_result(result)
+
+
+# ---------------- ANALYSIS HISTORY ----------------
+
+elif page == "📊 Analysis History":
+
+    st.title("📊 Analysis History")
+
+    st.write("View previous scan results from this session.")
+
+    if st.button("🔄 Refresh History"):
+
+        try:
+            response = requests.get(
+                f"{API_URL}/history",
+                timeout=15
+            )
+
+            response.raise_for_status()
+            history = response.json()
+
+            st.subheader("Database History")
+
+            records = history if isinstance(history, list) else history.get("history", [])
+
+            if records:
+                st.dataframe(records, use_container_width=True)
+            else:
+                st.info("No saved records found.")
+
+        except requests.exceptions.RequestException as e:
+            st.error(f"Could not retrieve database history: {e}")
+
+    st.markdown("---")
+    st.subheader("Current Session Scans")
+
+    if st.session_state.results:
+
+        for item in reversed(st.session_state.results):
+
+            result = item["result"]
+
+            with st.expander(
+                f"{item['type'].upper()} | "
+                f"{item['time']} | "
+                f"Risk: {result.get('risk_level', 'Unknown')}"
+            ):
+                display_result(result)
+
+    else:
+        st.info("No scans have been performed in this session.")
+
+
+# ---------------- ABOUT PROJECT ----------------
+
+elif page == "ℹ️ About Project":
+
+    st.title("ℹ️ About PROJECT TRAP")
+
+    st.markdown("""
+    ### Detect the Scam Before It Traps You
+
+    PROJECT TRAP is an AI-powered scam-awareness application
+    designed to help people recognize suspicious digital content.
+
+    ### Technologies Used
+
+    - Python
+    - Streamlit
+    - FastAPI
+    - LLM API
+    - SQLite
+    - URL Parsing
+    - Rule-Based Detection
+
+    ### Main Objectives
+
+    1. Identify suspicious messages.
+    2. Detect phishing emails.
+    3. Identify fake job and internship offers.
+    4. Examine suspicious website URLs.
+    5. Explain scam warning signs.
+    6. Promote safe internet usage.
+
+    ### Project Outcome
+
+    Help users recognize potential online scams before
+    sharing personal information or making payments.
+
+    **Developed as a team project.**
+    """)
+
+# ---------------- FOOTER ----------------
+
+st.markdown("---")
+
+st.markdown(
+    "<center>🛡️ PROJECT TRAP | Stay Alert. Stay Safe.</center>",
+    unsafe_allow_html=True
+)
