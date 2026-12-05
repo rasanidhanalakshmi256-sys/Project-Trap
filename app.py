@@ -8,7 +8,11 @@ from categories import SCAN_CATEGORIES
 
 load_dotenv()
 
-API_URL = os.getenv("SCAM_API_URL", "http://127.0.0.1:8000")
+# API_URL = os.getenv("SCAM_API_URL", "http://127.0.0.1:8000")
+API_URL = st.secrets.get(
+    "SCAM_API_URL",
+    os.getenv("SCAM_API_URL", "http://127.0.0.1:8000"),
+)
 SCAN_TYPES = {
     details["label"]: category.value
     for category, details in SCAN_CATEGORIES.items()
